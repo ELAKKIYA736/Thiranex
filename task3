@@ -1,0 +1,85 @@
+// ===============================
+// State Management
+// ===============================
+let todos = JSON.parse(localStorage.getItem("todos")) || [];
+let filter = "all"; // all | active | completed
+
+// ===============================
+// DOM Elements
+// ===============================
+const todoInput = document.getElementById("todo-input");
+const todoList = document.getElementById("todo-list");
+const filterButtons = document.querySelectorAll("[data-filter]");
+
+// ===============================
+// Render Function
+// ===============================
+function renderTodos() {
+  todoList.innerHTML = "";
+
+  const filteredTodos = todos.filter(todo => {
+    if (filter === "active") return !todo.completed;
+    if (filter === "completed") return todo.completed;
+    return true;
+  });
+
+  filteredTodos.forEach((todo, index) => {
+    const li = document.createElement("li");
+    li.className = "todo-item";
+    li.dataset.index = index;
+
+    // Checkbox
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = todo.completed;
+    checkbox.className = "toggle";
+    checkbox.setAttribute("aria-label", "Mark task as completed");
+
+    // Text
+    const span = document.createElement("span");
+    span.textContent = todo.text;
+    if (todo.completed) span.classList.add("completed");
+
+    // Edit Button
+    const editBtn = document.createElement("button");
+    editBtn.textContent = "Edit";
+    editBtn.className = "edit-btn";
+
+    // Delete Button
+    const deleteBtn = document.createElement("button");
+    deleteBtn.textContent = "Delete";
+    deleteBtn.className = "delete-btn";
+
+    li.appendChild(checkbox);
+    li.appendChild(span);
+    li.appendChild(editBtn);
+    li.appendChild(deleteBtn);
+
+    todoList.appendChild(li);
+  });
+
+  localStorage.setItem("todos", JSON.stringify(todos));
+}
+
+// ===============================
+// Event Handlers
+// ===============================
+
+// Create
+document.getElementById("todo-form").addEventListener("submit", e => {
+  e.preventDefault();
+  const text = todoInput.value.trim();
+  if (text) {
+    todos.push({ text, completed: false });
+    todoInput.value = "";
+    renderTodos();
+  }
+});
+
+// Delegated Events (Update/Delete)
+todoList.addEventListener("click", e => {
+  const index = e.target.closest("li")?.dataset.index;
+  if (index === undefined) return;
+
+  if (e.target.classList.contains("toggle")) {
+    todos[index].completed = e.target.checked
