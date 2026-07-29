@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E‑Commerce Catalog</title>
+  <meta name="description" content="Capstone project: responsive, accessible e-commerce catalog with client-side routing.">
+  <style>
+    :root {
+      --color-bg: #fff;
+      --color-text: #222;
+      --color-primary: #0066ff;
+      --color-secondary: #f5f5f5;
+    }
+    body.dark {
+      --color-bg: #121212;
+      --color-text: #f0f0f0;
+      --color-primary: #3399ff;
+      --color-secondary: #1e1e1e;
+    }
+    body {
+      margin:0; font-family:Arial, sans-serif;
+      background:var(--color-bg); color:var(--color-text);
+    }
+    header, footer {background:var(--color-primary); color:#fff; padding:1rem;}
+    nav ul {display:flex; gap:1rem; list-style:none; padding:0; margin:0;}
+    nav a {color:#fff; text-decoration:none;}
+    main {padding:1rem;}
+    .grid {display:grid; gap:1rem;}
+    .products {grid-template-columns:repeat(auto-fit,minmax(200px,1fr));}
+    .card {background:var(--color-secondary); padding:1rem; border-radius:8px;}
+    .card h3 {margin-top:0;}
+    .filters button.active {background:var(--color-primary); color:#fff;}
+    .todo-item {display:flex; gap:.5rem; align-items:center;}
+    .completed {text-decoration:line-through; color:gray;}
+    .weather-card {background:var(--color-secondary); padding:1rem; border-radius:8px;}
+    button {cursor:pointer;}
+  </style>
+</head>
+<body>
+<header>
+  <nav>
+    <ul>
+      <li><a href="#/" aria-current="page">Home</a></li>
+      <li><a href="#/products">Products</a></li>
+      <li><a href="#/todo">To‑Do</a></li>
+      <li><a href="#/weather">Weather</a></li>
+    </ul>
+  </nav>
+  <button id="theme-toggle">🌙</button>
+</header>
+
+<main id="app"></main>
+
+<footer>
+  <p>&copy; 2026 Capstone Project</p>
+</footer>
+
+<script>
+/* Theme toggle */
+document.getElementById("theme-toggle").addEventListener("click",()=>{
+  document.body.classList.toggle("dark");
+});
+
+/* Router */
+const routes = {
+  "/": homePage,
+  "/products": productsPage,
+  "/todo": todoPage,
+  "/weather": weatherPage
+};
+function router(){
+  const path = location.hash.slice(1) || "/";
+  const view = routes[path] || homePage;
+  document.getElementById("app").innerHTML = "";
+  view();
+}
+window.addEventListener("hashchange",router);
+window.addEventListener("load",router);
+
+/* Home */
+function homePage(){
+  document.getElementById("app").innerHTML = "<h1>Welcome to the Capstone E‑Commerce Catalog</h1><p>Navigate using the menu above.</p>";
+}
+
+/* Products */
+const sampleProducts = [
+  {id:1,name:"Laptop",price:1200},
+  {id:2,name:"Phone",price:800},
+  {id:3,name:"Headphones",price:150}
+];
+function productsPage(){
+  const app=document.getElementById("app");
+  app.innerHTML="<h2>Products</h2><div class='grid products'></div>";
+  const grid=app.querySelector(".products");
+  sampleProducts.forEach(p=>{
+    const card=document.createElement("div");
+    card.className="card";
+    card.innerHTML=`<h3>${p.name}</h3><p>Price: $${p.price}</p><button>Add to Cart</button>`;
+    grid.appendChild(card);
+  });
+}
+
+/* To‑Do */
+let todos=JSON.parse(localStorage.getItem("todos"))||[];
+let filter="all";
+function todoPage(){
+  const app=document.getElementById("app");
+  app.innerHTML=`
+    <h2>To‑Do List</h2>
+    <form id="todo-form"><input id="todo-input" placeholder="New task"><button>Add</button></form>
+    <div class="filters">
+      <button data-filter="all" class="active">All</button>
+      <button data-filter="active">Active</button>
+      <button data-filter="completed">Completed</button>
+    </div>
+    <ul id="todo-list"></ul>`;
+  renderTodos();
+  app.querySelector("#todo-form").addEventListener("submit",e=>{
+    e.preventDefault();
+    const text=document.getElementById("todo-input").value.trim();
+    if(text){todos.push({text,completed:false});localStorage.setItem("todos",JSON.stringify(todos));renderTodos();}
+    e.target.reset();
+  });
+  app.querySelector(".filters").addEventListener("click",e=>{
+    if(e.target.dataset.filter){filter=e.target.dataset.filter;document.querySelectorAll(".filters button").forEach(b=>b.classList.remove("active"));e.target.classList.add("active");renderTodos();}
+  });
+}
+function renderTodos(){
+  const list=document.getElementById("todo-list");
+  if(!list)return;
+  list.innerHTML="";
+  todos.filter(t=>filter==="all"||filter==="active"&&!t.completed||filter==="completed"&&t.completed).forEach((t,i)=>{
+    const li=document.createElement("li");
+    li.className="todo-item";
+    li.innerHTML=`<input type="checkbox" ${t.completed?"checked":""}>
+                  <span class="${t.completed?"completed":""}">${t.text}</span>
+                  <button>Edit</button><button>Delete</button>`;
+    li.querySelector("input").addEventListener("change",e=>{todos[i].completed=e.target.checked;localStorage.setItem("todos",JSON.stringify(todos));renderTodos();});
+    li.querySelector("button:nth-of-type(1)").addEventListener("click",()=>{const newText=prompt("Edit task:",t.text);if(newText){todos[i].text=newText;localStorage.setItem("todos",JSON.stringify(todos));renderTodos();}});
+    li.querySelector("button:nth-of-type(2)").addEventListener("click",()=>{todos.splice(i,1);localStorage.setItem("todos",JSON.stringify(todos));renderTodos();});
+    list.appendChild(li);
+  });
+}
+
+/* Weather */
+async function fetchWeather(city){
+  try{
+    const res=await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=YOUR_API_KEY&units=metric`);
+    if(!res.ok)throw new Error("City not found");
+    const data=await res.json();
+    renderWeather(data);
+  }catch(err){
+    document.getElementById("weather-output").innerHTML=`<p class="error">${err.message}</p>`;
+  }
+}
+function renderWeather(data){
+  const {name}=data;
+  const {temp,humidity}=data.main;
+  const {speed}=data.wind;
+  const {description}=data.weather[0];
+  document.getElementById("weather-output").innerHTML=`
+    <div class="weather-card">
+      <h3>${name}</h3>
+      <p>Condition: ${description}</p>
+      <p>Temperature: ${temp} °C</p>
+      <p>Humidity: ${humidity}%</p>
+      <p>Wind Speed: ${speed} m/s</p>
+    </div>`;
+}
+function weatherPage(){
+  const app=document.getElementById("app");
+  app.innerHTML=`
+    <h2>Weather Dashboard</h2>
+    <form id="weather-form"><input id="city-input" placeholder="Enter city"><button>Search</button></form>
+    <div id="weather-output"></div>`;
+  app.querySelector("#weather-form").addEventListener("submit",e=>{
+    e.preventDefault();
+    const city=document.getElementById("city-input").value.trim();
+    if(city)fetchWeather(city);
+  });
+}
+</script>
+</body>
+</html>
